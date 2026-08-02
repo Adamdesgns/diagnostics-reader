@@ -1,0 +1,54 @@
+// FORGE data model.
+// Provider is SQLite for zero-setup local dev.
+// To go production: change provider to "postgresql" and update DATABASE_URL.
+// The models below need no changes for that swap.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String      @id @default(cuid())
+  // Simple identifier for the starter. Replace with real auth (email, OAuth) later.
+  handle    String      @unique
+  createdAt DateTime    @default(now())
+  vehicles  Vehicle[]
+  diagnoses Diagnosis[]
+}
+
+model Vehicle {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id])
+  label     String      // "2007 Dodge Ram" or a VIN
+  mileage   String?
+  createdAt DateTime    @default(now())
+  diagnoses Diagnosis[]
+
+  @@index([userId])
+}
+
+model Diagnosis {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  vehicleId  String?
+  vehicle    Vehicle? @relation(fields: [vehicleId], references: [id])
+
+  complaint  String
+  // Full Claude conversation for this job (JSON string of {role, content}[]).
+  messages   String   @default("[]")
+  // Latest structured turn Claude returned (JSON string).
+  latestTurn String?
+  status     String   @default("open") // open | complete
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId])
+}
