@@ -19,6 +19,23 @@ model User {
   createdAt DateTime    @default(now())
   vehicles  Vehicle[]
   diagnoses Diagnosis[]
+  sessions  Session[]
+}
+
+// Server-issued session. The cookie holds only the opaque random `token`;
+// the server maps it back to a user here. Because the token is minted with a
+// CSPRNG and never derived from anything the client controls, a client cannot
+// forge or guess another user's session — which is what makes identity here
+// non-impersonatable. Delete a row to revoke a session.
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([userId])
 }
 
 model Vehicle {

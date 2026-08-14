@@ -77,7 +77,12 @@ Then `npm run db:push` again.
 
 ## Real accounts (when you're ready)
 
-The starter gives each browser its own guest user via an httpOnly cookie (`src/lib/user.js`).
+The starter gives each browser its own guest user via a **server-issued session token**
+(`src/lib/user.js`). The cookie holds only an opaque 256-bit random token that the server
+mints and stores in the `Session` table — never a user id or handle the client could edit —
+so a user cannot impersonate another by tampering with the cookie. It's still guest identity
+(no email/login), just not forgeable.
+
 To add real login, replace `getCurrentUser()` with NextAuth / Clerk / Supabase Auth and
 return the authenticated user. Nothing else changes.
 
@@ -88,7 +93,8 @@ return the authenticated user. Nothing else changes.
 - Replace the in-memory rate limiter with a durable store (Upstash/Redis) if you run
   more than one instance.
 - Set a **spend cap** on your Anthropic console so a runaway loop can't bill unbounded.
-- Add real auth (above) — guest cookies are per-browser, not accounts.
+- Add real auth (above) — guest sessions are per-browser, not accounts (they're
+  non-forgeable, but anyone can still start a fresh guest session).
 - Add a privacy policy + terms if you take real users' data.
 
 ---
