@@ -90,9 +90,14 @@ return the authenticated user. Nothing else changes.
 
 ## Before real production traffic
 
-- Replace the in-memory rate limiter with a durable store (Upstash/Redis) if you run
-  more than one instance.
-- Set a **spend cap** on your Anthropic console so a runaway loop can't bill unbounded.
+- The paid `/api/diagnose` endpoint is rate-limited **by client IP** plus a **global
+  daily ceiling** (`src/lib/limits.js`), enforced before any user row is created or the
+  Claude call dispatches — so minting fresh guest sessions can't bypass it. Limits are
+  in-memory by default; set `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` for a
+  durable, shared limiter before you run more than one instance (see `.env.example`).
+- Set a **hard spend cap** in your Anthropic console (console.anthropic.com → Limits) so a
+  runaway loop can't bill unbounded. The in-app limits are a backstop; the console cap is
+  the real ceiling. Add a billing alert at ~50% of it.
 - Add real auth (above) — guest sessions are per-browser, not accounts (they're
   non-forgeable, but anyone can still start a fresh guest session).
 - Add a privacy policy + terms if you take real users' data.

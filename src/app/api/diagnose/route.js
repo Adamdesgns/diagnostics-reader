@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/user";
 import { runForge, parseTurn } from "@/lib/anthropic";
-import { CAPS, clip, rateLimitOk } from "@/lib/limits";
+import { CAPS, clip, getClientIp, checkDiagnoseLimits } from "@/lib/limits";
 
 // POST /api/diagnose
 // Body (start):    { intake: { vehicle, mileage, exp, tools, safe, complaint } }
@@ -11,11 +11,20 @@ import { CAPS, clip, rateLimitOk } from "@/lib/limits";
 // Returns: { diagnosisId, turn }
 export async function POST(req) {
   try {
-    const user = await getCurrentUser();
-
-    if (!rateLimitOk(user.id)) {
-      return NextResponse.json({ error: "Slow down — try again in a minute" }, { status: 429 });
+    // Rate/spend limits FIRST — keyed on client IP, not user id, and enforced
+    // before we create any user row or dispatch the paid Claude call. A client
+    // can mint unlimited guest users, so a per-user limit would be bypassable;
+    // the IP + global-daily ceiling is what actually bounds the bill.
+    const ip = getClientIp(req);
+    const limit = await checkDiagnoseLimits(ip);
+    if (!limit.ok) {
+      return NextResponse.json(
+        { error: "Rate limit reached — try again later." },
+        { status: 429 }
+      );
     }
+
+    const user = await getCurrentUser();
 
     const body = await req.json();
 
